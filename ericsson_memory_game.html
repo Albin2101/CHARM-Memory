@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ericsson Memory Game</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { margin: 0; }
+    .card { perspective: 1000px; }
+    .card-inner {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      transform-style: preserve-3d;
+      transition: transform 0.6s;
+    }
+    .flipped { transform: rotateY(180deg); }
+    .card-front, .card-back {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      backface-visibility: hidden;
+      border-radius: 1rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 8px;
+    }
+    .card-front {
+      background: rgba(255,255,255,0.2);
+      color: white;
+      font-size: 2rem;
+    }
+    .card-back {
+      background: white;
+      transform: rotateY(180deg);
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-gradient-to-br from-blue-700 via-purple-600 to-pink-500 flex flex-col items-center p-6 text-white relative">
+
+  <!-- 🎪 Fair Logo (Top Left) -->
+  <img src="Long_stand_white.svg" 
+       alt="Fair Logo" 
+       class="absolute top-4 left-4 w-56 md:w-64 object-contain" 
+       id="fairLogo"
+       />
+
+  <h1 class="text-4xl font-bold mb-4 text-center">150 years of Ericsson</h1>
+
+  <div class="flex gap-6 mb-4 text-lg font-semibold">
+    <div>⏱ Time: <span id="timer">0</span>s</div>
+    <div>🎯 Moves: <span id="moves">0</span></div>
+  </div>
+
+  <div class="flex gap-4 mb-6">
+    <button onclick="restartGame()" class="px-6 py-2 bg-white text-purple-700 font-semibold rounded-2xl shadow-lg hover:scale-105 transition">Restart</button>
+    <button onclick="toggleFullscreen()" class="px-6 py-2 bg-white text-purple-700 font-semibold rounded-2xl shadow-lg hover:scale-105 transition">Fullscreen</button>
+  </div>
+
+  <div id="gameBoard" class="grid grid-cols-3 md:grid-cols-4 gap-6 max-w-5xl mx-auto place-items-center"></div>
+
+
+  <div id="winMessage" class="hidden mt-8 text-2xl font-bold animate-bounce">🎉 Great job! All matches found!</div>
+
+<script>
+
+const products = [
+  { id: 1, name: "1876", image: "ericssongrundades.jpg", imageText: "Ericsson is founded" },
+  { id: 2, name: "1878", image: "firstphone.png", imageText: "First telephone. Ericsson introduces telephones with single trumpet" },
+  { id: 3, name: "1956", image: "firstmobile.jpg", imageText: "First mobile telephone! It weighed 40 kg and was the size of a suitcase" },
+  { id: 4, name: "1998", image: "bluetooth.svg-1.png", imageText: "Bluetooth is invented by Ericsson" },
+  { id: 5, name: "2000s", image: "3g.jpg", imageText: "3G: Mobile broadbands are introduced" },
+  { id: 6, name: "2020s", image: "5g.jpg", imageText: "5G is introduced"}
+];
+
+let cards = [];
+let flippedCards = [];
+let matchedIds = [];
+let moves = 0;
+let timer = 0;
+let timerInterval;
+let gameStarted = false;
+
+function shuffle(array) {
+  return array.sort(() => Math.random() - 0.5);
+}
+
+function startTimer() {
+  timerInterval = setInterval(() => {
+    timer++;
+    document.getElementById("timer").textContent = timer;
+  }, 1000);
+}
+
+function stopTimer() {
+  clearInterval(timerInterval);
+}
+
+function createBoard() {
+  const board = document.getElementById("gameBoard");
+  board.innerHTML = "";
+
+  cards.forEach(card => {
+    const cardElement = document.createElement("div");
+    cardElement.className = "card w-32 h-40 md:w-40 md:h-48 cursor-pointer";
+    cardElement.innerHTML = `
+      <div class="card-inner" id="card-${card.uniqueId}">
+        <div class="card-front">?</div>
+        <div class="card-back">
+          ${card.type === "name" 
+            ? `<p class='text-purple-700 font-semibold text-center'>${card.name}</p>` 
+            : `<div class='relative w-full h-full flex flex-col items-center justify-center'>
+                 <img src='${card.image}' class='max-h-32 object-contain rounded-lg mb-2' />
+                 ${card.imageText ? `<p class='text-xs text-purple-700 font-semibold text-center px-1'>${card.imageText}</p>` : ``}
+               </div>`}
+        </div>
+      </div>
+    `;
+
+    cardElement.onclick = () => flipCard(card);
+    board.appendChild(cardElement);
+  });
+}
+
+function flipCard(card) {
+  if (flippedCards.length === 2) return;
+  if (flippedCards.includes(card.uniqueId)) return;
+  if (matchedIds.includes(card.id)) return;
+
+  if (!gameStarted) {
+    startTimer();
+    gameStarted = true;
+  }
+
+  document.getElementById(`card-${card.uniqueId}`).classList.add("flipped");
+  flippedCards.push(card.uniqueId);
+
+  if (flippedCards.length === 2) {
+    moves++;
+    document.getElementById("moves").textContent = moves;
+
+    const [first, second] = flippedCards.map(id => cards.find(c => c.uniqueId === id));
+
+    if (first.id === second.id && first.type !== second.type) {
+      matchedIds.push(first.id);
+      flippedCards = [];
+
+      if (matchedIds.length === products.length) {
+        stopTimer();
+        document.getElementById("winMessage").classList.remove("hidden");
+      }
+    } else {
+      setTimeout(() => {
+        flippedCards.forEach(id => {
+          document.getElementById(`card-${id}`).classList.remove("flipped");
+        });
+        flippedCards = [];
+      }, 1000);
+    }
+  }
+}
+
+function initializeGame() {
+  cards = shuffle(products.flatMap(item => [
+    { ...item, type: "name", uniqueId: `${item.id}-name` },
+    { ...item, type: "image", uniqueId: `${item.id}-image` }
+  ]));
+
+  flippedCards = [];
+  matchedIds = [];
+  moves = 0;
+  timer = 0;
+  gameStarted = false;
+  document.getElementById("moves").textContent = 0;
+  document.getElementById("timer").textContent = 0;
+  document.getElementById("winMessage").classList.add("hidden");
+  stopTimer();
+  createBoard();
+}
+
+function restartGame() {
+  initializeGame();
+}
+
+function toggleFullscreen() {
+  if (!document.fullscreenElement) {
+    document.documentElement.requestFullscreen();
+  } else {
+    document.exitFullscreen();
+  }
+}
+
+initializeGame();
+
+</script>
+</body>
+</html>
